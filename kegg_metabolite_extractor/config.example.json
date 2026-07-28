@@ -1,0 +1,49 @@
+{
+  "mode": "manual",
+  "output_dir": "extractor_output",
+  "pvalue_cutoff": 0.05,
+  "fdr_cutoff": 0.05,
+  "enrichment_files": [
+    {
+      "label": "example",
+      "path": "example_data/kegg_enrichment.example.tsv",
+      "columns": {
+        "pathway_id": "auto",
+        "pathway_name": "auto",
+        "level1": "auto",
+        "level2": "auto",
+        "pvalue": "auto",
+        "fdr": "auto",
+        "up_count": "auto",
+        "down_count": "auto",
+        "up_meta": "auto",
+        "down_meta": "auto",
+        "url": "auto"
+      }
+    }
+  ],
+  "metabolite_files": [
+    {
+      "label": "example",
+      "path": "example_data/metabolites.example.tsv",
+      "sample_columns": "auto",
+      "columns": {
+        "feature_id": "auto",
+        "metabolite_name": "auto",
+        "compound_id": "auto",
+        "log2fc": "auto",
+        "direction": "auto",
+        "pvalue": "auto",
+        "fdr": "auto",
+        "annotation_level": "auto",
+        "mz": "auto",
+        "rt": "auto"
+      }
+    }
+  ],
+  "target_pathways": [
+    "map00380 Tryptophan metabolism",
+    "map00400 Phenylalanine, tyrosine and tryptophan biosynthesis",
+    "map00051 Fructose and mannose metabolism"
+  ]
+}

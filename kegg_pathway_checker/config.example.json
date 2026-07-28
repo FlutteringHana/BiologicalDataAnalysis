@@ -1,0 +1,59 @@
+{
+  "output_dir": "checker_output",
+  "enable_kegg_rest": false,
+  "expand_categories": true,
+  "match_mode": "id_or_name_contains",
+  "default_columns": {
+    "pathway_name": "auto",
+    "pathway_id": "auto",
+    "level1": "auto",
+    "level2": "auto",
+    "pvalue": "auto",
+    "fdr": "auto",
+    "up_count": "auto",
+    "down_count": "auto",
+    "up_meta": "auto",
+    "down_meta": "auto",
+    "url": "auto"
+  },
+  "enrichment_files": [
+    {
+      "label": "example",
+      "path": "example_data/kegg_enrichment.example.tsv",
+      "pvalue_cutoff": 0.05,
+      "fdr_cutoff": 0.05
+    }
+  ],
+  "target_pathways": [
+    {
+      "label": "Tryptophan metabolism",
+      "ids": ["map00380", "ko00380"],
+      "names": ["Tryptophan metabolism"],
+      "enabled": true
+    },
+    {
+      "label": "Phenylalanine, tyrosine and tryptophan biosynthesis",
+      "ids": ["map00400", "ko00400"],
+      "names": ["Phenylalanine, tyrosine and tryptophan biosynthesis"],
+      "enabled": true
+    },
+    {
+      "label": "Fructose and mannose metabolism",
+      "ids": ["map00051", "ko00051"],
+      "names": ["Fructose and mannose metabolism"],
+      "enabled": true
+    },
+    {
+      "label": "amino acid metabolism",
+      "ids": [],
+      "names": ["amino acid metabolism"],
+      "enabled": false
+    },
+    {
+      "label": "carbohydrate metabolism",
+      "ids": [],
+      "names": ["carbohydrate metabolism"],
+      "enabled": false
+    }
+  ]
+}

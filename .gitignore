@@ -1,0 +1,36 @@
+# Python cache and local environments
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.venv/
+venv/
+env/
+
+# Local runtime configuration
+.env
+*.log
+kegg_pathway_checker/config.json
+kegg_metabolite_extractor/config.json
+
+# Generated outputs
+kegg_pathway_checker/checker_output/
+kegg_metabolite_extractor/extractor_output/
+
+# Local/raw analysis inputs; keep curated examples
+kegg_pathway_checker/input/
+kegg_pathway_checker/data/
+kegg_metabolite_extractor/input/
+kegg_metabolite_extractor/data/
+!kegg_pathway_checker/example_data/
+!kegg_pathway_checker/example_data/**
+!kegg_metabolite_extractor/example_data/
+!kegg_metabolite_extractor/example_data/**
+
+# OS/editor noise
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
