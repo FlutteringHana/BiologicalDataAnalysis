@@ -28,7 +28,14 @@ PathwayID  Pathway  level1  level2  Up  Down  DEM  Total  Pvalue  FDR  Up_meta  
 FeatureID  Metabolite  KEGG_Compound_ID  log2FC  UpDown  Pvalue  FDR  AnnotationLevel  mz  RT
 ```
 
+也支持这类差异代谢物表头：
+
+```text
+ID  meanControl  meanTreat  foldChange  log2FoldChange  pvalue  FDR  ...  rt(min)  m/z  Name  INCHIKEY  SMILES  Superclass  Class  Subclass  KEGG  Regulation
+```
+
 `sample_columns` 为 `auto` 时，程序会把未被识别为元数据的列作为样本丰度列输出。
+`meanControl`、`meanTreat`、`foldChange`、`vip`、`INCHIKEY`、`SMILES`、`Superclass`、`Class`、`Subclass` 会自动排除，不会混进样本丰度列。
 
 ## 运行
 
@@ -57,7 +64,10 @@ run_extractor.bat
 - 代谢物名称
 - KEGG Compound ID
 - feature ID
+- meanControl / meanTreat / foldChange
 - log2FC
+- log2FC 公式提示
+- VIP
 - Up/Down
 - P value / FDR
 - 注释等级

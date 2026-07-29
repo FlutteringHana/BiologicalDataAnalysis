@@ -18,6 +18,7 @@ kegg_metabolite_extractor/config.json
 # Generated outputs
 kegg_pathway_checker/checker_output/
 kegg_metabolite_extractor/extractor_output/
+kegg_metabolite_extractor/extractor_output_all/
 
 # Local/raw analysis inputs; keep curated examples
 kegg_pathway_checker/input/

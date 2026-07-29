@@ -131,10 +131,17 @@ METABOLITE_ALIASES: dict[str, tuple[str, ...]] = {
     ),
     "compound_id": (
         "KEGG Compound ID", "KEGG_Compound_ID", "KEGGID", "KEGG ID",
-        "CompoundID", "compound_id", "CID", "kegg_compound",
+        "KEGG", "CompoundID", "compound_id", "CID", "kegg_compound",
     ),
-    "log2fc": ("log2FC", "log2_fc", "logFC", "Log2 Fold Change", "log2.FoldChange"),
-    "direction": ("Up/Down", "Direction", "Regulation", "Trend", "regulated", "change"),
+    "log2fc": (
+        "log2FC", "log2_fc", "logFC", "log2FoldChange",
+        "Log2 Fold Change", "log2.FoldChange",
+    ),
+    "mean_control": ("meanControl", "mean_control", "MeanControl", "Control mean"),
+    "mean_treat": ("meanTreat", "mean_treat", "MeanTreat", "Treat mean", "Treatment mean"),
+    "fold_change": ("foldChange", "fold_change", "FoldChange", "FC"),
+    "vip": ("vip", "VIP"),
+    "direction": ("Up/Down", "UpDown", "Direction", "Regulation", "Trend", "regulated", "change"),
     "pvalue": ("Pvalue", "pvalue", "P.Value", "P Value", "P_value", "p.val", "pval"),
     "fdr": ("FDR", "fdr", "Qvalue", "qvalue", "padj", "p.adjust", "adjusted_pvalue"),
     "annotation_level": (
@@ -144,6 +151,10 @@ METABOLITE_ALIASES: dict[str, tuple[str, ...]] = {
     "mz": ("m/z", "mz", "MZ", "Mass", "precursor_mz"),
     "rt": ("RT", "rt", "Retention time", "RetentionTime", "RT(min)", "rt_min"),
 }
+
+NON_SAMPLE_ALIASES: tuple[str, ...] = (
+    "INCHIKEY", "SMILES", "Superclass", "Class", "Subclass",
+)
 
 
 @dataclass(frozen=True)
@@ -216,7 +227,11 @@ class MetaboliteDetail:
     feature_id: str
     metabolite_name: str
     compound_id: str
+    mean_control: str
+    mean_treat: str
+    fold_change: str
     log2fc: str
+    vip: str
     direction: str
     pvalue: str
     fdr: str
@@ -312,6 +327,15 @@ class ColumnResolver:
     def resolved_header_set(self) -> set[str]:
         return {value for value in self.resolved.values() if isinstance(value, str)}
 
+    def resolve_any(self, aliases: tuple[str, ...]) -> set[str]:
+        normalized_headers = {normalize_column_name(header): header for header in self.headers}
+        resolved: set[str] = set()
+        for alias in aliases:
+            header = normalized_headers.get(normalize_column_name(alias))
+            if header:
+                resolved.add(header)
+        return resolved
+
 
 def parse_metabolite_list(value: Any, direction: str) -> list[ParsedMetabolite]:
     text = text_value(value)
@@ -349,6 +373,12 @@ def read_pathways(config: Config) -> list[PathwayRow]:
         rows = TableReader.read(file_config.path)
         headers = list(rows[0].keys()) if rows else []
         resolver = ColumnResolver(headers, ENRICHMENT_ALIASES, file_config.columns)
+        if rows and not (resolver.resolved.get("pathway_id") or resolver.resolved.get("pathway_name")):
+            raise ValueError(
+                f"{file_config.path} does not look like a KEGG enrichment table. "
+                "Put differential metabolite detail tables under metabolite_files, "
+                "and keep enrichment_files for tables with PathwayID/Pathway/Up_meta/Down_meta."
+            )
         for row in rows:
             raw_pathway = resolver.get(row, "pathway_name")
             raw_id = resolver.get(row, "pathway_id")
@@ -388,6 +418,7 @@ class MetaboliteIndex:
         self.by_feature_id: dict[str, MetaboliteDetail] = {}
         self.by_compound_id: dict[str, MetaboliteDetail] = {}
         self.by_name: dict[str, MetaboliteDetail] = {}
+        self.by_source: dict[str, dict[str, dict[str, MetaboliteDetail]]] = {}
         self.sample_columns: list[str] = []
 
     def add_file(self, file_config: InputFileConfig) -> None:
@@ -404,7 +435,11 @@ class MetaboliteIndex:
                 feature_id=text_value(resolver.get(row, "feature_id")),
                 metabolite_name=text_value(resolver.get(row, "metabolite_name")),
                 compound_id=text_value(resolver.get(row, "compound_id")).upper(),
+                mean_control=text_value(resolver.get(row, "mean_control")),
+                mean_treat=text_value(resolver.get(row, "mean_treat")),
+                fold_change=text_value(resolver.get(row, "fold_change")),
                 log2fc=text_value(resolver.get(row, "log2fc")),
+                vip=text_value(resolver.get(row, "vip")),
                 direction=text_value(resolver.get(row, "direction")),
                 pvalue=text_value(resolver.get(row, "pvalue")),
                 fdr=text_value(resolver.get(row, "fdr")),
@@ -428,28 +463,51 @@ class MetaboliteIndex:
             return requested
         if normalize_text(configured) != "auto":
             return []
-        excluded = resolver.resolved_header_set()
+        excluded = resolver.resolved_header_set() | resolver.resolve_any(NON_SAMPLE_ALIASES)
         return [header for header in headers if header not in excluded]
 
     def _add(self, detail: MetaboliteDetail) -> None:
+        source_indexes = self.by_source.setdefault(detail.source_file, {
+            "feature_id": {},
+            "compound_id": {},
+            "name": {},
+        })
         if detail.feature_id:
             self.by_feature_id.setdefault(normalize_key(detail.feature_id), detail)
+            source_indexes["feature_id"].setdefault(normalize_key(detail.feature_id), detail)
         if detail.compound_id:
             self.by_compound_id.setdefault(detail.compound_id.upper(), detail)
+            source_indexes["compound_id"].setdefault(detail.compound_id.upper(), detail)
         if detail.metabolite_name:
             self.by_name.setdefault(normalize_key(detail.metabolite_name), detail)
+            source_indexes["name"].setdefault(normalize_key(detail.metabolite_name), detail)
 
-    def find(self, metabolite: ParsedMetabolite) -> MetaboliteDetail | None:
+    def find(self, metabolite: ParsedMetabolite, source_file: str | None = None) -> MetaboliteDetail | None:
+        if source_file and source_file in self.by_source:
+            hit = self._find_in_indexes(metabolite, self.by_source[source_file])
+            if hit:
+                return hit
+        return self._find_in_indexes(metabolite, {
+            "feature_id": self.by_feature_id,
+            "compound_id": self.by_compound_id,
+            "name": self.by_name,
+        })
+
+    def _find_in_indexes(
+        self,
+        metabolite: ParsedMetabolite,
+        indexes: dict[str, dict[str, MetaboliteDetail]],
+    ) -> MetaboliteDetail | None:
         if metabolite.feature_id:
-            hit = self.by_feature_id.get(normalize_key(metabolite.feature_id))
+            hit = indexes["feature_id"].get(normalize_key(metabolite.feature_id))
             if hit:
                 return hit
         if metabolite.compound_id:
-            hit = self.by_compound_id.get(metabolite.compound_id.upper())
+            hit = indexes["compound_id"].get(metabolite.compound_id.upper())
             if hit:
                 return hit
         if metabolite.metabolite_name:
-            return self.by_name.get(normalize_key(metabolite.metabolite_name))
+            return indexes["name"].get(normalize_key(metabolite.metabolite_name))
         return None
 
 
@@ -516,7 +574,7 @@ def build_records(
         up_seen = 0
         down_seen = 0
         for metabolite in pathway.metabolites:
-            detail = metabolite_index.find(metabolite)
+            detail = metabolite_index.find(metabolite, pathway.source_file)
             if metabolite.direction == "Up":
                 up_seen += 1
             elif metabolite.direction == "Down":
@@ -532,7 +590,12 @@ def build_records(
                 "metabolite_name": detail.metabolite_name if detail and detail.metabolite_name else metabolite.metabolite_name,
                 "kegg_compound_id": detail.compound_id if detail and detail.compound_id else metabolite.compound_id,
                 "feature_id": detail.feature_id if detail and detail.feature_id else metabolite.feature_id,
+                "meanControl": detail.mean_control if detail else "",
+                "meanTreat": detail.mean_treat if detail else "",
+                "foldChange": detail.fold_change if detail else "",
                 "log2FC": detail.log2fc if detail else "",
+                "log2FC_formula": "log2(meanTreat/meanControl)" if detail and detail.mean_control and detail.mean_treat else "",
+                "vip": detail.vip if detail else "",
                 "Up/Down": detail.direction if detail and detail.direction else metabolite.direction,
                 "P value": detail.pvalue if detail else "",
                 "FDR": detail.fdr if detail else "",
