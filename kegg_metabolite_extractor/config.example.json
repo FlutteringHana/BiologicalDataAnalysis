@@ -5,50 +5,44 @@
   "fdr_cutoff": 0.05,
   "enrichment_files": [
     {
-      "label": "生殖托_雌_vs_雄__FM-SZ_vs_MM-SZ",
-      "path": "D:/MyDocuments/Execise for coding_VSCode/WebCrawler/downloads/output/analysisapp/2024/MI202406281520SB31/PN20240430003/MIPA2024064028/results_origin/4_Twogroup_diffAnalysis/4.13_keggEnrichment/Merge/FM-SZ_vs_MM-SZ/KEGG_enrichment.xls",
-      "columns": {}
-    },
-    {
-      "label": "气囊_雌_vs_雄__FM-QN_vs_MM-QN",
-      "path": "D:/MyDocuments/Execise for coding_VSCode/WebCrawler/downloads/output/analysisapp/2024/MI202406281520SB31/PN20240430003/MIPA2024064028/results_origin/4_Twogroup_diffAnalysis/4.13_keggEnrichment/Merge/FM-QN_vs_MM-QN/KEGG_enrichment.xls",
-      "columns": {}
-    },
-    {
-      "label": "雌性_气囊_vs_生殖托__FM-QN_vs_FM-SZ",
-      "path": "D:/MyDocuments/Execise for coding_VSCode/WebCrawler/downloads/output/analysisapp/2024/MI202406281520SB31/PN20240430003/MIPA2024064028/results_origin/4_Twogroup_diffAnalysis/4.13_keggEnrichment/Merge/FM-QN_vs_FM-SZ/KEGG_enrichment.xls",
-      "columns": {}
-    },
-    {
-      "label": "雄性_气囊_vs_生殖托__MM-QN_vs_MM-SZ",
-      "path": "D:/MyDocuments/Execise for coding_VSCode/WebCrawler/downloads/output/analysisapp/2024/MI202406281520SB31/PN20240430003/MIPA2024064028/results_origin/4_Twogroup_diffAnalysis/4.13_keggEnrichment/Merge/MM-QN_vs_MM-SZ/KEGG_enrichment.xls",
-      "columns": {}
+      "label": "example_comparison",
+      "path": "example_data/kegg_enrichment.example.tsv",
+      "columns": {
+        "pathway_id": "auto",
+        "pathway_name": "auto",
+        "level1": "auto",
+        "level2": "auto",
+        "pvalue": "auto",
+        "fdr": "auto",
+        "up_count": "auto",
+        "down_count": "auto",
+        "up_meta": "auto",
+        "down_meta": "auto",
+        "url": "auto"
+      }
     }
   ],
   "metabolite_files": [
     {
-      "label": "生殖托_雌_vs_雄__FM-SZ_vs_MM-SZ",
-      "path": "D:/MyDocuments/Execise for coding_VSCode/WebCrawler/downloads/output/analysisapp/2024/MI202406281520SB31/PN20240430003/MIPA2024064028/results_origin/4_Twogroup_diffAnalysis/4.5_diffStat/Merge/FM-SZ_vs_MM-SZ.DE.xls",
+      "label": "example_comparison",
+      "path": "example_data/metabolites.example.tsv",
       "sample_columns": "auto",
-      "columns": {}
-    },
-    {
-      "label": "气囊_雌_vs_雄__FM-QN_vs_MM-QN",
-      "path": "D:/MyDocuments/Execise for coding_VSCode/WebCrawler/downloads/output/analysisapp/2024/MI202406281520SB31/PN20240430003/MIPA2024064028/results_origin/4_Twogroup_diffAnalysis/4.5_diffStat/Merge/FM-QN_vs_MM-QN.DE.xls",
-      "sample_columns": "auto",
-      "columns": {}
-    },
-    {
-      "label": "雌性_气囊_vs_生殖托__FM-QN_vs_FM-SZ",
-      "path": "D:/MyDocuments/Execise for coding_VSCode/WebCrawler/downloads/output/analysisapp/2024/MI202406281520SB31/PN20240430003/MIPA2024064028/results_origin/4_Twogroup_diffAnalysis/4.5_diffStat/Merge/FM-QN_vs_FM-SZ.DE.xls",
-      "sample_columns": "auto",
-      "columns": {}
-    },
-    {
-      "label": "雄性_气囊_vs_生殖托__MM-QN_vs_MM-SZ",
-      "path": "D:/MyDocuments/Execise for coding_VSCode/WebCrawler/downloads/output/analysisapp/2024/MI202406281520SB31/PN20240430003/MIPA2024064028/results_origin/4_Twogroup_diffAnalysis/4.5_diffStat/Merge/MM-QN_vs_MM-SZ.DE.xls",
-      "sample_columns": "auto",
-      "columns": {}
+      "columns": {
+        "feature_id": "auto",
+        "metabolite_name": "auto",
+        "compound_id": "auto",
+        "mean_control": "auto",
+        "mean_treat": "auto",
+        "fold_change": "auto",
+        "log2fc": "auto",
+        "vip": "auto",
+        "direction": "auto",
+        "pvalue": "auto",
+        "fdr": "auto",
+        "annotation_level": "auto",
+        "mz": "auto",
+        "rt": "auto"
+      }
     }
   ],
   "target_pathways": [
