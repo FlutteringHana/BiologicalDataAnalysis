@@ -5,6 +5,7 @@ __pycache__/
 
 .env
 config.local.toml
+config.toml
 
 data/*
 !data/.gitkeep
