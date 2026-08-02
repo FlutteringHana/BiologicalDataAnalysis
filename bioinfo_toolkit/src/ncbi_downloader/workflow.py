@@ -1,13 +1,60 @@
 from __future__ import annotations
 
+import csv
+import io
 import logging
 from pathlib import Path
+from urllib.parse import urlparse
 
 from .client import NCBIClient
 from .config import ToolConfig
 from .storage import ProjectStorage
 
 LOGGER = logging.getLogger(__name__)
+
+
+def _chunks(items: list[str], size: int) -> list[list[str]]:
+    return [items[index : index + size] for index in range(0, len(items), size)]
+
+
+def _extract_sra_ids(elink_result: list[dict]) -> list[str]:
+    ids: list[str] = []
+    for link_set in elink_result:
+        for db_block in link_set.get("LinkSetDb", []):
+            for link in db_block.get("Link", []):
+                sra_id = str(link.get("Id", "")).strip()
+                if sra_id:
+                    ids.append(sra_id)
+    return sorted(set(ids), key=ids.index)
+
+
+def _parse_runinfo(text: str) -> list[dict[str, str]]:
+    reader = csv.DictReader(io.StringIO(text))
+    return [{str(key): value for key, value in row.items()} for row in reader if row]
+
+
+def _csv_from_rows(rows: list[dict[str, str]]) -> str:
+    if not rows:
+        return ""
+    fieldnames: list[str] = []
+    for row in rows:
+        for key in row:
+            if key not in fieldnames:
+                fieldnames.append(key)
+    output = io.StringIO()
+    writer = csv.DictWriter(output, fieldnames=fieldnames, lineterminator="\n")
+    writer.writeheader()
+    writer.writerows(rows)
+    return output.getvalue()
+
+
+def _first_value(row: dict[str, str], *names: str) -> str:
+    lower_map = {key.lower(): value for key, value in row.items()}
+    for name in names:
+        value = lower_map.get(name.lower(), "")
+        if value:
+            return value
+    return ""
 
 
 class MetadataWorkflow:
@@ -17,6 +64,11 @@ class MetadataWorkflow:
         self.storage = storage
 
     def run(self) -> list[str]:
+        if self.config.bioproject.accessions:
+            return self._run_bioproject()
+        if not self.config.search.term:
+            raise RuntimeError("Set [bioproject].accessions or [search].term in config.toml.")
+
         LOGGER.info("Searching NCBI db=%s term=%s", self.config.search.db, self.config.search.term)
         result = self.client.esearch(
             db=self.config.search.db,
@@ -35,6 +87,76 @@ class MetadataWorkflow:
             self.storage.write_json("metadata", "esummary.json", summary)
         return ids
 
+    def _run_bioproject(self) -> list[str]:
+        accessions = list(self.config.bioproject.accessions)
+        LOGGER.info("Resolving BioProject accessions: %s", ", ".join(accessions))
+        bioproject_ids: list[str] = []
+        searches: dict[str, dict] = {}
+
+        for accession in accessions:
+            result = self.client.esearch(
+                db="bioproject",
+                term=accession,
+                retmax=self.config.bioproject.retmax,
+                sort="relevance",
+            )
+            searches[accession] = result
+            ids = result.get("esearchresult", {}).get("idlist", [])
+            bioproject_ids.extend(str(item) for item in ids)
+
+        bioproject_ids = sorted(set(bioproject_ids), key=bioproject_ids.index)
+        self.storage.write_json("metadata", "bioproject_esearch.json", searches)
+        self.storage.path("metadata", "bioproject_ids.txt").write_text(
+            "\n".join(bioproject_ids),
+            encoding="utf-8",
+        )
+        if not bioproject_ids:
+            raise RuntimeError(f"No BioProject IDs found for: {', '.join(accessions)}")
+
+        LOGGER.info("Linking %s BioProject IDs to SRA", len(bioproject_ids))
+        elink_result = self.client.elink("bioproject", "sra", bioproject_ids)
+        sra_ids = _extract_sra_ids(elink_result)
+        self.storage.write_json("metadata", "bioproject_to_sra_elink.json", elink_result)
+        self.storage.path("metadata", "sra_ids.txt").write_text(
+            "\n".join(sra_ids),
+            encoding="utf-8",
+        )
+        LOGGER.info("Collected %s SRA records", len(sra_ids))
+        if not sra_ids:
+            raise RuntimeError(f"No linked SRA records found for: {', '.join(accessions)}")
+
+        if self.config.summary.enabled:
+            summary: dict[str, dict] = {}
+            for batch in _chunks(sra_ids, self.config.download.batch_size):
+                summary[",".join(batch)] = self.client.esummary("sra", batch)
+            self.storage.write_json("metadata", "sra_esummary.json", summary)
+
+        rows: list[dict[str, str]] = []
+        for batch in _chunks(sra_ids, self.config.download.batch_size):
+            rows.extend(
+                _parse_runinfo(
+                    self.client.efetch(
+                        db="sra",
+                        ids=batch,
+                        rettype="runinfo",
+                        retmode="text",
+                    )
+                )
+            )
+        runinfo_text = _csv_from_rows(rows)
+        self.storage.path("metadata", "runinfo.csv").write_text(runinfo_text, encoding="utf-8")
+
+        runs = [
+            _first_value(row, "Run")
+            for row in rows
+            if _first_value(row, "Run").upper().startswith("SRR")
+        ]
+        runs = sorted(set(runs), key=runs.index)
+        self.storage.path("metadata", "runs.txt").write_text("\n".join(runs), encoding="utf-8")
+        self.storage.write_json("metadata", "runs.json", rows)
+        LOGGER.info("Collected %s SRR runs", len(runs))
+        return runs
+
 
 class PlanWorkflow:
     def __init__(self, config: ToolConfig, storage: ProjectStorage) -> None:
@@ -42,24 +164,74 @@ class PlanWorkflow:
         self.storage = storage
 
     def run(self) -> list[str]:
+        if self.config.download.runs:
+            runs = list(self.config.download.runs)
+            source = "config.download.runs"
+        else:
+            runs_file = self.storage.path("metadata", "runs.txt")
+            if runs_file.exists():
+                runs = [
+                    line.strip()
+                    for line in runs_file.read_text(encoding="utf-8").splitlines()
+                    if line.strip()
+                ]
+                source = str(runs_file)
+            else:
+                runs = []
+                source = ""
+
+        if self.config.download.max_runs:
+            runs = runs[: self.config.download.max_runs]
+
+        rows_by_run = {}
+        runinfo_file = self.storage.path("metadata", "runinfo.csv")
+        if runinfo_file.exists():
+            for row in _parse_runinfo(runinfo_file.read_text(encoding="utf-8")):
+                run = _first_value(row, "Run")
+                if run:
+                    rows_by_run[run] = row
+
+        run_plan = []
+        for run in runs:
+            row = rows_by_run.get(run, {})
+            run_plan.append(
+                {
+                    "run": run,
+                    "download_url": _first_value(row, "download_path", "Download_Path"),
+                    "sample": _first_value(row, "Sample", "BioSample", "SampleName"),
+                    "experiment": _first_value(row, "Experiment"),
+                    "library_layout": _first_value(row, "LibraryLayout"),
+                    "platform": _first_value(row, "Platform"),
+                    "size_mb": _first_value(row, "size_MB", "Size_MB"),
+                }
+            )
+
         configured_ids = list(self.config.download.ids)
         if configured_ids:
             ids = configured_ids
-            source = "config.download.ids"
+            id_source = "config.download.ids"
         else:
-            ids_file = self.storage.path("metadata", "ids.txt")
-            ids = [
-                line.strip()
-                for line in ids_file.read_text(encoding="utf-8").splitlines()
-                if line.strip()
-            ]
-            source = str(ids_file)
+            ids_file = self.storage.path("metadata", "sra_ids.txt")
+            if not ids_file.exists():
+                ids_file = self.storage.path("metadata", "ids.txt")
+            ids = (
+                [
+                    line.strip()
+                    for line in ids_file.read_text(encoding="utf-8").splitlines()
+                    if line.strip()
+                ]
+                if ids_file.exists()
+                else []
+            )
+            id_source = str(ids_file)
 
         plan = {
             "project": self.config.project.name,
             "source": source,
+            "id_source": id_source,
             "created_at": self.storage.timestamp(),
             "download": {
+                "mode": self.config.download.mode,
                 "db": self.config.download.db,
                 "rettype": self.config.download.rettype,
                 "retmode": self.config.download.retmode,
@@ -67,10 +239,11 @@ class PlanWorkflow:
                 "file_extension": self.config.download.file_extension,
             },
             "ids": ids,
+            "runs": run_plan,
         }
         self.storage.write_json("metadata", "download_plan.json", plan)
-        LOGGER.info("Download plan created with %s IDs", len(ids))
-        return ids
+        LOGGER.info("Download plan created with %s runs and %s IDs", len(run_plan), len(ids))
+        return runs or ids
 
 
 class DownloadWorkflow:
@@ -92,6 +265,10 @@ class DownloadWorkflow:
 
     def run(self) -> None:
         plan = self.storage.read_json("metadata", "download_plan.json", default={})
+        if self.config.download.mode == "sra":
+            self._download_sra_files(plan)
+            return
+
         ids = list(plan.get("ids", [])) or list(self.config.download.ids)
         if not ids:
             raise RuntimeError("No IDs found. Run metadata and plan first, or set download.ids.")
@@ -130,6 +307,53 @@ class DownloadWorkflow:
             except Exception as exc:
                 LOGGER.exception("Download failed for %s: %s", batch_key, exc)
                 failed.append({"batch": batch, "error": str(exc), "time": self.storage.timestamp()})
+                self._save_state(completed, failed)
+
+    def _download_sra_files(self, plan: dict) -> None:
+        runs = list(plan.get("runs", []))
+        if not runs:
+            raise RuntimeError("No SRR runs found. Run metadata and plan first, or set download.runs.")
+
+        state = self.storage.read_json(
+            "state",
+            "download_state.json",
+            default={"completed": [], "failed": []},
+        )
+        completed = set(state.get("completed", []))
+        failed = list(state.get("failed", []))
+
+        for item in runs:
+            run = str(item.get("run", "")).strip()
+            url = str(item.get("download_url", "")).strip()
+            if not run:
+                continue
+            if not url:
+                failed.append({"run": run, "error": "Missing download_path", "time": self.storage.timestamp()})
+                self._save_state(completed, failed)
+                continue
+            file_name = Path(urlparse(url).path).name or f"{run}.sra"
+            if not file_name.lower().endswith(".sra"):
+                file_name = f"{run}.sra"
+            out_path = self.storage.path("data", file_name)
+            part_path = out_path.with_suffix(out_path.suffix + ".part")
+            if run in completed and out_path.exists() and not self.config.download.overwrite:
+                LOGGER.info("Skip completed run: %s", run)
+                continue
+            if out_path.exists() and not self.config.download.overwrite:
+                LOGGER.info("Skip existing file: %s", out_path)
+                completed.add(run)
+                self._save_state(completed, failed)
+                continue
+
+            LOGGER.info("Downloading %s from %s", run, url)
+            try:
+                self.client.download_url(url, str(part_path))
+                part_path.replace(out_path)
+                completed.add(run)
+                self._save_state(completed, failed)
+            except Exception as exc:
+                LOGGER.exception("Download failed for %s: %s", run, exc)
+                failed.append({"run": run, "url": url, "error": str(exc), "time": self.storage.timestamp()})
                 self._save_state(completed, failed)
 
     def _save_state(self, completed: set[str], failed: list[dict[str, str]]) -> None:

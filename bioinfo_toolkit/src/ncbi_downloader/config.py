@@ -52,6 +52,12 @@ class SearchConfig:
 
 
 @dataclass(frozen=True)
+class BioProjectConfig:
+    accessions: tuple[str, ...]
+    retmax: int
+
+
+@dataclass(frozen=True)
 class SummaryConfig:
     enabled: bool
 
@@ -61,10 +67,13 @@ class DownloadConfig:
     db: str
     rettype: str
     retmode: str
+    mode: str
     batch_size: int
     file_extension: str
     overwrite: bool
     ids: tuple[str, ...]
+    runs: tuple[str, ...]
+    max_runs: int
 
 
 @dataclass(frozen=True)
@@ -75,6 +84,7 @@ class ToolConfig:
     ncbi: NCBIConfig
     rate_limit: RateLimitConfig
     search: SearchConfig
+    bioproject: BioProjectConfig
     summary: SummaryConfig
     download: DownloadConfig
 
@@ -95,8 +105,13 @@ def load_config(config_path: str | Path) -> ToolConfig:
     ncbi = raw.get("ncbi", {})
     rate = raw.get("rate_limit", {})
     search = raw.get("search", {})
+    bioproject = raw.get("bioproject", {})
     summary = raw.get("summary", {})
     download = raw.get("download", {})
+    accessions = bioproject.get("accessions", [])
+    accession = str(bioproject.get("accession", "")).strip()
+    if accession and not accessions:
+        accessions = [accession]
 
     return ToolConfig(
         root_dir=root_dir,
@@ -131,14 +146,21 @@ def load_config(config_path: str | Path) -> ToolConfig:
             retmax=int(search.get("retmax", 20)),
             sort=str(search.get("sort", "relevance")),
         ),
+        bioproject=BioProjectConfig(
+            accessions=tuple(str(item).strip() for item in accessions if str(item).strip()),
+            retmax=int(bioproject.get("retmax", search.get("retmax", 1000))),
+        ),
         summary=SummaryConfig(enabled=bool(summary.get("enabled", True))),
         download=DownloadConfig(
             db=str(download.get("db", search.get("db", "sra"))),
             rettype=str(download.get("rettype", "runinfo")),
             retmode=str(download.get("retmode", "text")),
-            batch_size=max(1, int(download.get("batch_size", 1))),
+            mode=str(download.get("mode", "runinfo")).lower(),
+            batch_size=max(1, int(download.get("batch_size", 100))),
             file_extension=str(download.get("file_extension", "txt")).lstrip("."),
             overwrite=bool(download.get("overwrite", False)),
             ids=tuple(str(item) for item in download.get("ids", [])),
+            runs=tuple(str(item).strip() for item in download.get("runs", []) if str(item).strip()),
+            max_runs=max(0, int(download.get("max_runs", 0))),
         ),
     )

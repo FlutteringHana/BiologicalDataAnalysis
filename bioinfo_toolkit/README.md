@@ -1,118 +1,116 @@
 # Bioinfo Toolkit
 
-这是一个生物信息相关工具开发环境。当前内置第一个工具：NCBI 自动化项目下载器，用于按项目保存 metadata、确认下载计划、下载 data，并记录日志和断点状态。
+一个用于管理生物信息数据下载任务的小工具集。当前核心工具是 `ncbi_downloader`，支持从 NCBI BioProject accession，例如 `PRJNA1418924`，解析关联的 SRA/SRR 信息，并按配置生成下载计划或下载 `.sra` 文件。
 
 ## 环境
 
-当前项目环境位于：
-
-```text
-.conda/bioinfo
-```
-
-也可以用配置文件重建：
+推荐在项目外或 Conda 默认环境目录中创建环境：
 
 ```bat
 conda env create -f environment.yml
+conda activate bioinfo
 ```
 
-本工具目前只使用 Python 标准库，不强制安装第三方包。
+如果之前在项目目录里创建过 `bioinfo_toolkit/.conda/`，并且已经有可用的 `bioinfo` 环境，可以删除这个目录。它只是本地环境文件，已经被 `.gitignore` 忽略，不应该提交。
 
 ## 配置
 
-主要配置文件是 `config.toml`，可参考 `config.example.toml`。
+复制模板后编辑本地配置：
 
-重要字段：
+```bat
+copy config.example.toml config.toml
+```
 
-- `ncbi.email`：建议填写，NCBI 推荐 API 请求带上联系邮箱。
-- `ncbi.api_key`：可直接填写，但不建议提交到版本管理。
-- `ncbi.api_key_env`：默认读取环境变量 `NCBI_API_KEY`。
-- `rate_limit.without_api_key_requests_per_second`：无 API key 时默认 3 requests/s。
-- `rate_limit.with_api_key_requests_per_second`：有 API key 时默认 10 requests/s。
-- `search`：定义 metadata 检索数据库、关键词和返回数量。
-- `download`：定义下载数据库、格式、批大小和人工确认后的 ID 列表。
+关键配置：
+
+```toml
+[bioproject]
+accessions = ["PRJNA1000000"]
+
+[download]
+mode = "sra"
+runs = []
+max_runs = 0
+```
+
+说明：
+
+- `bioproject.accessions`：BioProject 编号列表，例如 `PRJNA1418924`。
+- `download.mode = "sra"`：根据 runinfo 里的 `download_path` 下载 `.sra` 文件。
+- `download.mode = "runinfo"`：只通过 EFetch 保存 runinfo CSV，不下载 `.sra`。
+- `download.runs`：只下载指定 SRR，例如 `["SRR123", "SRR456"]`；留空表示使用全部解析到的 runs。
+- `download.max_runs`：限制下载数量，`0` 表示不限制；测试时可以设成 `1`。
+
+`config.toml` 是本地配置，已被忽略；仓库只提交 `config.example.toml`。
 
 ## 工作流
 
-1. 获取 metadata：
+1. 获取 BioProject/SRA/SRR metadata：
 
 ```bat
 run_metadata.bat
 ```
 
-输出到：
+输出：
 
 ```text
-metadata/<project_name>/esearch.json
-metadata/<project_name>/ids.txt
-metadata/<project_name>/esummary.json
+metadata/<project_name>/bioproject_esearch.json
+metadata/<project_name>/bioproject_ids.txt
+metadata/<project_name>/bioproject_to_sra_elink.json
+metadata/<project_name>/sra_ids.txt
+metadata/<project_name>/sra_esummary.json
+metadata/<project_name>/runinfo.csv
+metadata/<project_name>/runs.txt
+metadata/<project_name>/runs.json
 ```
 
-2. 确认需要下载的数据：
-
-查看 `ids.txt` 和 `esummary.json`。如果只想下载部分 ID，把它们写入 `config.toml` 的 `download.ids`。
-
-3. 生成下载计划：
+2. 生成下载计划：
 
 ```bat
 run_plan.bat
 ```
 
-输出到：
+输出：
 
 ```text
 metadata/<project_name>/download_plan.json
 ```
 
-4. 下载 data：
+3. 下载数据：
 
 ```bat
 run_download.bat
 ```
 
-输出到：
+输出：
 
 ```text
-data/<project_name>/
+data/<project_name>/*.sra
 ```
 
-也可以一次运行完整流程：
+也可以一次跑完整流程：
 
 ```bat
 run_all.bat
 ```
 
-## 断点续传
-
-工具以“记录/批次”为粒度断点续传：
-
-- 每个下载批次先写入 `.part` 临时文件，完成后再替换为正式文件。
-- 已完成批次记录在 `.state/<project_name>/download_state.json`。
-- 重新运行 `run_download.bat` 时会跳过已完成文件。
-
-这适合 EFetch 小文件、FASTA、GenBank、SRA runinfo 等记录型下载。真正的 SRA 原始 FASTQ 数据建议后续接入 SRA Toolkit。
-
 ## 命令行
 
 ```bat
 set PYTHONPATH=%CD%\src
-.conda\bioinfo\python.exe -m ncbi_downloader show-rate --config config.toml
-.conda\bioinfo\python.exe -m ncbi_downloader metadata --config config.toml
-.conda\bioinfo\python.exe -m ncbi_downloader plan --config config.toml
-.conda\bioinfo\python.exe -m ncbi_downloader download --config config.toml
-.conda\bioinfo\python.exe -m ncbi_downloader all --config config.toml
+python -m ncbi_downloader show-rate --config config.toml
+python -m ncbi_downloader metadata --config config.toml
+python -m ncbi_downloader plan --config config.toml
+python -m ncbi_downloader download --config config.toml
+python -m ncbi_downloader all --config config.toml
 ```
 
-## 目录结构
+## 断点续传
+
+下载时会先写入 `.part` 临时文件，完成后再替换成正式文件。已完成的 run 会记录在：
 
 ```text
-bioinfo_toolkit/
-  .conda/bioinfo/          本地 conda 环境
-  src/ncbi_downloader/     Python 源代码
-  metadata/                NCBI metadata
-  data/                    下载数据
-  logs/                    日志
-  .state/                  断点状态
-  config.toml              当前项目配置
-  config.example.toml      配置模板
+.state/<project_name>/download_state.json
 ```
+
+再次运行时会跳过已完成文件。`.sra` 转 FASTQ 建议后续使用 SRA Toolkit，例如 `fasterq-dump`。

@@ -1,6 +1,6 @@
 [project]
-name = "sargassum_ncbi_project"
-description = "Example: search metadata first, confirm IDs, then download selected records"
+name = "prjna1000000"
+description = "Resolve a BioProject accession to SRA/SRR metadata and optionally download .sra files"
 
 [paths]
 metadata_dir = "metadata"
@@ -23,22 +23,34 @@ with_api_key_requests_per_second = 10.0
 safety_factor = 0.85
 
 [search]
+# Fallback free-text search. Leave term empty when using [bioproject].
 db = "sra"
-term = "Sargassum fusiforme"
+term = ""
 retmax = 100
 sort = "relevance"
+
+[bioproject]
+# You can also use accession = "PRJNA1000000" for a single project.
+accessions = ["PRJNA1000000"]
+retmax = 1000
 
 [summary]
 enabled = true
 
 [download]
-# For SRA, rettype=runinfo downloads run information tables through EFetch.
-# Raw FASTQ usually needs SRA Toolkit and is intentionally not hidden inside this simple downloader.
+# mode = "runinfo" saves SRA runinfo CSV via EFetch.
+# mode = "sra" downloads .sra files from the runinfo download_path column.
+# Converting .sra to FASTQ is best handled by SRA Toolkit after download.
+mode = "sra"
 db = "sra"
 rettype = "runinfo"
 retmode = "text"
-batch_size = 1
+batch_size = 100
 file_extension = "csv"
 overwrite = false
-# Leave empty to use IDs collected by metadata search; fill this after manual confirmation if needed.
+# Leave empty to use discovered SRR runs; fill this to download only selected runs.
+runs = []
+# 0 means no limit. Use a small number for testing.
+max_runs = 0
+# Advanced fallback: EFetch IDs. Usually leave empty for BioProject workflows.
 ids = []
