@@ -1,0 +1,44 @@
+[project]
+name = "sargassum_ncbi_project"
+description = "Example: search metadata first, confirm IDs, then download selected records"
+
+[paths]
+metadata_dir = "metadata"
+data_dir = "data"
+log_dir = "logs"
+state_dir = ".state"
+
+[ncbi]
+# NCBI requires a contact email for responsible API use.
+email = "your_email@example.com"
+tool = "bioinfo_toolkit"
+# Prefer environment variable for secrets. Leave api_key empty if not available.
+api_key = ""
+api_key_env = "NCBI_API_KEY"
+
+[rate_limit]
+# NCBI commonly allows about 3 requests/s without an API key and about 10 requests/s with one.
+without_api_key_requests_per_second = 3.0
+with_api_key_requests_per_second = 10.0
+safety_factor = 0.85
+
+[search]
+db = "sra"
+term = "Sargassum fusiforme"
+retmax = 100
+sort = "relevance"
+
+[summary]
+enabled = true
+
+[download]
+# For SRA, rettype=runinfo downloads run information tables through EFetch.
+# Raw FASTQ usually needs SRA Toolkit and is intentionally not hidden inside this simple downloader.
+db = "sra"
+rettype = "runinfo"
+retmode = "text"
+batch_size = 1
+file_extension = "csv"
+overwrite = false
+# Leave empty to use IDs collected by metadata search; fill this after manual confirmation if needed.
+ids = []
