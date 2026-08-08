@@ -1,0 +1,7 @@
+gene_id,gene_name,description,GO,KEGG,KO,EC,NR,SwissProt,Pfam
+G001,toyA,Toy aromatic enzyme,GO:0000001,map00380,K00001,1.1.1.1,,,
+G002,toyB,Toy lipid enzyme,GO:0000002,map01212,K00002,2.2.2.2,,,
+G003,toyC,Toy signalling gene,GO:0000003,map04075,K00003,3.3.3.3,,,
+G004,toyD,Toy null gene,GO:0000004,map01100,K00004,4.4.4.4,,,
+G005,toyE,Toy carbohydrate gene,GO:0000005,map00010,K00005,5.5.5.5,,,
+G006,toyF,Toy aromatic partner,GO:0000006,map00380,K00006,6.6.6.6,,,

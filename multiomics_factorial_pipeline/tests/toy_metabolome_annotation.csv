@@ -1,0 +1,7 @@
+ID,Name,Superclass,Class,Subclass,KEGG
+M001,Toy tryptophan,Organic acids,Amino acids,Aromatic amino acids,C00078;map00380
+M002,Toy lipid,Lipids,Fatty acyls,Fatty acids,C00162;map01212
+M003,Toy signal,Organic compounds,Signals,Toy,map04075
+M004,Toy null,Organic compounds,Other,Toy,map01100
+M005,Toy carbohydrate,Organic oxygen compounds,Carbohydrates,Monosaccharides,map00010
+M006,Toy pathway member,Organic acids,Amino acids,Aromatic amino acids,map00380

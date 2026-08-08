@@ -1,0 +1,43 @@
+{
+  "project_name": "Sargassum_fusiforme_multiomics_factorial",
+  "group_levels": {
+    "sex": ["F", "M"],
+    "organ": ["QN", "SZ"],
+    "group": ["FM-QN", "FM-SZ", "MM-QN", "MM-SZ"]
+  },
+  "reference_levels": {
+    "sex": "M",
+    "organ": "QN"
+  },
+  "thresholds": {
+    "pvalue": 0.05,
+    "fdr": 0.05,
+    "abs_log2fc": 1.0,
+    "vip": 1.0,
+    "max_missing_fraction_metabolome": 0.5,
+    "min_prevalence_16s": 0.10,
+    "min_total_count_16s": 10
+  },
+  "input_files": {
+    "sample_raw_table": "data_raw/metadata/sample_raw_table.csv",
+    "metabolome_abundance": "data_raw/metabolome/metabolome_merge.csv",
+    "metabolome_annotation": "data_raw/metabolome/Annotation_merge.csv",
+    "rnaseq_counts": "data_raw/rnaseq/gene_counts.csv",
+    "rnaseq_tpm": "data_raw/rnaseq/gene_tpm.csv",
+    "rnaseq_annotation": "data_raw/rnaseq/gene_annotation.csv",
+    "asv_table": "data_raw/microbiome_16s/asv_table.csv",
+    "taxonomy_table": "data_raw/microbiome_16s/taxonomy_table.csv",
+    "picrust2_pathway": "data_raw/microbiome_16s/picrust2_pathway_abundance.csv",
+    "pathway_mapping": "config/pathway_config.csv"
+  },
+  "output_dir": "results",
+  "integration_weights": {
+    "metabolome": 1.0,
+    "rnaseq": 1.0,
+    "microbiome": 0.3
+  },
+  "random_seed": 20260808,
+  "permanova_permutations": 999,
+  "top_n_features": 30,
+  "top_n_pathways": 20
+}

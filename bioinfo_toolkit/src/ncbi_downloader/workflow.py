@@ -4,6 +4,8 @@ import csv
 import io
 import logging
 from pathlib import Path
+import shutil
+import subprocess
 from urllib.parse import urlparse
 
 from .client import NCBIClient
@@ -360,6 +362,199 @@ class DownloadWorkflow:
         self.storage.write_json(
             "state",
             "download_state.json",
+            {
+                "updated_at": self.storage.timestamp(),
+                "completed": sorted(completed),
+                "failed": failed,
+            },
+        )
+
+
+class FastqWorkflow:
+    def __init__(self, config: ToolConfig, storage: ProjectStorage) -> None:
+        self.config = config
+        self.storage = storage
+
+    def run(self) -> None:
+        fasterq_dump = self._resolve_fasterq_dump()
+        prefetch = self._resolve_prefetch() if self.config.fastq.prefetch_first else ""
+        runs = self._planned_runs()
+        if not runs:
+            runs = self._runs_from_sra_files()
+        if not runs:
+            raise RuntimeError("No SRR runs found. Run metadata/plan first or place SRR*.sra files in data.")
+
+        output_dir = self.storage.path("data", self.config.fastq.output_subdir)
+        temp_dir = self.storage.path("data", self.config.fastq.temp_subdir)
+        output_dir.mkdir(parents=True, exist_ok=True)
+        temp_dir.mkdir(parents=True, exist_ok=True)
+
+        state = self.storage.read_json(
+            "state",
+            "fastq_state.json",
+            default={"completed": [], "failed": []},
+        )
+        completed = set(state.get("completed", []))
+        failed = list(state.get("failed", []))
+
+        for run in runs:
+            if run in completed and self._fastq_exists(output_dir, run) and not self.config.fastq.overwrite:
+                LOGGER.info("Skip completed FASTQ conversion: %s", run)
+                continue
+            if self._fastq_exists(output_dir, run) and not self.config.fastq.overwrite:
+                LOGGER.info("Skip existing FASTQ: %s", run)
+                completed.add(run)
+                self._save_fastq_state(completed, failed)
+                continue
+
+            local_sra = self.storage.path("data", f"{run}.sra")
+            run_temp_dir = temp_dir / run
+            run_temp_dir.mkdir(parents=True, exist_ok=True)
+            if prefetch and self.config.fastq.prefetch_first:
+                LOGGER.info("Prefetching %s before FASTQ conversion", run)
+                prefetch_result = self._run_prefetch(prefetch, run)
+                if prefetch_result.returncode == 0:
+                    prefetched_source = self._prefetched_source(run)
+                    result = self._run_fasterq_dump(
+                        fasterq_dump,
+                        str(prefetched_source if prefetched_source.exists() else run),
+                        output_dir,
+                        run_temp_dir,
+                    )
+                else:
+                    result = prefetch_result
+                    if local_sra.exists():
+                        LOGGER.warning("Prefetch failed for %s; retrying local SRA", run)
+                        result = self._run_fasterq_dump(
+                            fasterq_dump,
+                            str(local_sra),
+                            output_dir,
+                            run_temp_dir,
+                        )
+            else:
+                first_input = str(local_sra if local_sra.exists() else run)
+                LOGGER.info("Converting %s to FASTQ", first_input)
+                result = self._run_fasterq_dump(fasterq_dump, first_input, output_dir, run_temp_dir)
+                if result.returncode != 0 and prefetch:
+                    LOGGER.warning("Local SRA conversion failed for %s; retrying after prefetch", run)
+                    prefetch_result = self._run_prefetch(prefetch, run)
+                    if prefetch_result.returncode == 0:
+                        prefetched_source = self._prefetched_source(run)
+                        result = self._run_fasterq_dump(
+                            fasterq_dump,
+                            str(prefetched_source if prefetched_source.exists() else run),
+                            output_dir,
+                            run_temp_dir,
+                        )
+                    else:
+                        result = prefetch_result
+            if result.returncode != 0 and local_sra.exists() and self.config.fastq.fallback_to_accession:
+                LOGGER.warning("Prefetch/local conversion failed for %s; retrying by accession", run)
+                result = self._run_fasterq_dump(fasterq_dump, run, output_dir, run_temp_dir)
+
+            if result.returncode == 0:
+                completed.add(run)
+            else:
+                failed.append(
+                    {
+                        "run": run,
+                        "returncode": str(result.returncode),
+                        "stdout": result.stdout[-4000:],
+                        "stderr": result.stderr[-4000:],
+                        "time": self.storage.timestamp(),
+                    }
+                )
+            self._save_fastq_state(completed, failed)
+
+    def _planned_runs(self) -> list[str]:
+        if self.config.download.runs:
+            runs = list(self.config.download.runs)
+        else:
+            plan = self.storage.read_json("metadata", "download_plan.json", default={})
+            runs = [str(item.get("run", "")).strip() for item in plan.get("runs", [])]
+        if self.config.download.max_runs:
+            runs = runs[: self.config.download.max_runs]
+        return [run for run in runs if run]
+
+    def _runs_from_sra_files(self) -> list[str]:
+        return sorted(path.stem for path in self.storage.data_project_dir.glob("SRR*.sra"))
+
+    def _resolve_tool(self, configured: str, executable_name: str) -> str:
+        candidates: list[Path] = []
+        if configured:
+            path = Path(configured)
+            candidates.append(path if path.is_absolute() else self.config.root_dir / path)
+        candidates.extend(self.config.root_dir.glob(f".tools/**/{executable_name}.exe"))
+        candidates.extend(self.config.root_dir.glob(f".tools/**/{executable_name}"))
+        path_from_env = shutil.which(executable_name)
+        if path_from_env:
+            candidates.append(Path(path_from_env))
+        for candidate in candidates:
+            if candidate.exists():
+                return str(candidate)
+        option_name = "fasterq_dump_path" if executable_name == "fasterq-dump" else f"{executable_name}_path"
+        raise RuntimeError(f"{executable_name} not found. Install SRA Toolkit or set [fastq].{option_name}.")
+
+    def _resolve_fasterq_dump(self) -> str:
+        try:
+            return self._resolve_tool(self.config.fastq.fasterq_dump_path.strip(), "fasterq-dump")
+        except RuntimeError as exc:
+            raise RuntimeError(
+                "fasterq-dump not found. Install SRA Toolkit or set [fastq].fasterq_dump_path."
+            ) from exc
+
+    def _resolve_prefetch(self) -> str:
+        return self._resolve_tool(self.config.fastq.prefetch_path.strip(), "prefetch")
+
+    def _run_fasterq_dump(
+        self,
+        fasterq_dump: str,
+        source: str,
+        output_dir: Path,
+        temp_dir: Path,
+    ) -> subprocess.CompletedProcess[str]:
+        command = [
+            fasterq_dump,
+            source,
+            "-O",
+            str(output_dir),
+            "-t",
+            str(temp_dir),
+            "-e",
+            str(self.config.fastq.threads),
+        ]
+        if self.config.fastq.split_files:
+            command.append("--split-files")
+        if self.config.fastq.overwrite:
+            command.append("--force")
+        result = subprocess.run(command, capture_output=True, text=True, check=False)
+        if result.stdout:
+            LOGGER.info("fasterq-dump stdout for %s: %s", source, result.stdout[-1000:])
+        if result.stderr:
+            LOGGER.warning("fasterq-dump stderr for %s: %s", source, result.stderr[-1000:])
+        return result
+
+    def _run_prefetch(self, prefetch: str, run: str) -> subprocess.CompletedProcess[str]:
+        output_dir = self.storage.path("data", self.config.fastq.prefetch_subdir)
+        output_dir.mkdir(parents=True, exist_ok=True)
+        command = [prefetch, run, "-O", str(output_dir)]
+        result = subprocess.run(command, capture_output=True, text=True, check=False)
+        if result.stdout:
+            LOGGER.info("prefetch stdout for %s: %s", run, result.stdout[-1000:])
+        if result.stderr:
+            LOGGER.warning("prefetch stderr for %s: %s", run, result.stderr[-1000:])
+        return result
+
+    def _prefetched_source(self, run: str) -> Path:
+        return self.storage.path("data", self.config.fastq.prefetch_subdir) / run
+
+    def _fastq_exists(self, output_dir: Path, run: str) -> bool:
+        return any(output_dir.glob(f"{run}*.fastq")) or any(output_dir.glob(f"{run}*.fq"))
+
+    def _save_fastq_state(self, completed: set[str], failed: list[dict[str, str]]) -> None:
+        self.storage.write_json(
+            "state",
+            "fastq_state.json",
             {
                 "updated_at": self.storage.timestamp(),
                 "completed": sorted(completed),

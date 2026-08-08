@@ -1,0 +1,5 @@
+#Local/raw analysis inputs; keep curated examples
+data_raw/metabolome/**
+data_raw/metadata/**
+data_raw/rnaseq/**
+data_raw/microbiome_16s/**

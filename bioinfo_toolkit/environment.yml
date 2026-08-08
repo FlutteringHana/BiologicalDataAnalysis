@@ -7,3 +7,5 @@ dependencies:
   - python=3.11
   - pip
   - biopython
+  # sra-tools is not available for win-64 on the standard Conda channels.
+  # Install SRA Toolkit separately on Windows and set [fastq].fasterq_dump_path.

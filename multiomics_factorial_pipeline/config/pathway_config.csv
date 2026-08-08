@@ -1,0 +1,4 @@
+feature_type,feature_id,pathway_id,pathway_name
+# metabolome,C00078,map00380,Tryptophan metabolism
+# rnaseq,gene00001,map00380,Tryptophan metabolism
+# microbiome,METABOLIC-PWY,map01100,Metabolic pathways

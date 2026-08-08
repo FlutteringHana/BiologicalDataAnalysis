@@ -1,0 +1,16 @@
+feature_type,feature_id,pathway_id,pathway_name
+metabolome,M001,map00380,Tryptophan metabolism
+metabolome,M006,map00380,Tryptophan metabolism
+metabolome,M002,map01212,Fatty acid metabolism
+metabolome,M003,map04075,Plant hormone signal transduction
+metabolome,M004,map01100,Metabolic pathways
+metabolome,M005,map00010,Glycolysis / Gluconeogenesis
+rnaseq,G001,map00380,Tryptophan metabolism
+rnaseq,G006,map00380,Tryptophan metabolism
+rnaseq,G002,map01212,Fatty acid metabolism
+rnaseq,G003,map04075,Plant hormone signal transduction
+rnaseq,G004,map01100,Metabolic pathways
+rnaseq,G005,map00010,Glycolysis / Gluconeogenesis
+microbiome,map00380,map00380,Tryptophan metabolism
+microbiome,map01212,map01212,Fatty acid metabolism
+microbiome,map04075,map04075,Plant hormone signal transduction

@@ -1,0 +1,7 @@
+ASV_ID,Kingdom,Phylum,Class,Order,Family,Genus,Species
+ASV1,Bacteria,Proteobacteria,Gammaproteobacteria,Vibrionales,Vibrionaceae,Vibrio,
+ASV2,Bacteria,Bacteroidota,Bacteroidia,Flavobacteriales,Flavobacteriaceae,Polaribacter,
+ASV3,Bacteria,Planctomycetota,Planctomycetia,Pirellulales,Pirellulaceae,Pirellula,
+ASV4,Bacteria,Actinomycetota,Actinomycetia,Micrococcales,Micrococcaceae,Micrococcus,
+ASV5,Bacteria,Proteobacteria,Alphaproteobacteria,Rhodobacterales,Rhodobacteraceae,Ruegeria,
+ASV6,Bacteria,Cyanobacteriota,Cyanophyceae,Synechococcales,Synechococcaceae,Synechococcus,

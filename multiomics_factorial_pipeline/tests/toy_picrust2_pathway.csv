@@ -1,0 +1,4 @@
+pathway_id,pathway_name,S16_F_QN_1,S16_F_QN_2,S16_F_SZ_1,S16_F_SZ_2,S16_M_QN_1,S16_M_QN_2,S16_M_SZ_1,S16_M_SZ_2
+map00380,Tryptophan metabolism,40,42,45,47,10,11,12,13
+map01212,Fatty acid metabolism,10,11,50,52,9,10,48,49
+map04075,Plant hormone signal transduction,10,12,80,84,11,10,12,11

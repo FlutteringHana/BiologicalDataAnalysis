@@ -1,0 +1,24 @@
+{
+  "project_name": "toy_multiomics_factorial",
+  "group_levels": {"sex": ["F", "M"], "organ": ["QN", "SZ"], "group": ["FM-QN", "FM-SZ", "MM-QN", "MM-SZ"]},
+  "reference_levels": {"sex": "M", "organ": "QN"},
+  "thresholds": {"pvalue": 0.05, "fdr": 0.2, "abs_log2fc": 0.5, "max_missing_fraction_metabolome": 0.5, "min_prevalence_16s": 0.1, "min_total_count_16s": 5},
+  "input_files": {
+    "sample_raw_table": "tests/toy_metadata.csv",
+    "metabolome_abundance": "tests/toy_metabolome_abundance.csv",
+    "metabolome_annotation": "tests/toy_metabolome_annotation.csv",
+    "rnaseq_counts": "tests/toy_rnaseq_counts.csv",
+    "rnaseq_tpm": "tests/toy_rnaseq_tpm.csv",
+    "rnaseq_annotation": "tests/toy_rnaseq_annotation.csv",
+    "asv_table": "tests/toy_16s_asv_table.csv",
+    "taxonomy_table": "tests/toy_16s_taxonomy.csv",
+    "picrust2_pathway": "tests/toy_picrust2_pathway.csv",
+    "pathway_mapping": "tests/toy_pathway_mapping.csv"
+  },
+  "output_dir": "results",
+  "integration_weights": {"metabolome": 1.0, "rnaseq": 1.0, "microbiome": 0.3},
+  "random_seed": 42,
+  "permanova_permutations": 99,
+  "top_n_features": 20,
+  "top_n_pathways": 10
+}

@@ -77,6 +77,21 @@ class DownloadConfig:
 
 
 @dataclass(frozen=True)
+class FastqConfig:
+    enabled: bool
+    fasterq_dump_path: str
+    prefetch_path: str
+    prefetch_first: bool
+    prefetch_subdir: str
+    output_subdir: str
+    temp_subdir: str
+    threads: int
+    split_files: bool
+    overwrite: bool
+    fallback_to_accession: bool
+
+
+@dataclass(frozen=True)
 class ToolConfig:
     root_dir: Path
     project: ProjectConfig
@@ -87,6 +102,7 @@ class ToolConfig:
     bioproject: BioProjectConfig
     summary: SummaryConfig
     download: DownloadConfig
+    fastq: FastqConfig
 
 
 def _path(root_dir: Path, value: str) -> Path:
@@ -108,6 +124,7 @@ def load_config(config_path: str | Path) -> ToolConfig:
     bioproject = raw.get("bioproject", {})
     summary = raw.get("summary", {})
     download = raw.get("download", {})
+    fastq = raw.get("fastq", {})
     accessions = bioproject.get("accessions", [])
     accession = str(bioproject.get("accession", "")).strip()
     if accession and not accessions:
@@ -162,5 +179,18 @@ def load_config(config_path: str | Path) -> ToolConfig:
             ids=tuple(str(item) for item in download.get("ids", [])),
             runs=tuple(str(item).strip() for item in download.get("runs", []) if str(item).strip()),
             max_runs=max(0, int(download.get("max_runs", 0))),
+        ),
+        fastq=FastqConfig(
+            enabled=bool(fastq.get("enabled", False)),
+            fasterq_dump_path=str(fastq.get("fasterq_dump_path", "")),
+            prefetch_path=str(fastq.get("prefetch_path", "")),
+            prefetch_first=bool(fastq.get("prefetch_first", True)),
+            prefetch_subdir=str(fastq.get("prefetch_subdir", "prefetch")),
+            output_subdir=str(fastq.get("output_subdir", "fastq")),
+            temp_subdir=str(fastq.get("temp_subdir", "fastq_tmp")),
+            threads=max(1, int(fastq.get("threads", 4))),
+            split_files=bool(fastq.get("split_files", True)),
+            overwrite=bool(fastq.get("overwrite", False)),
+            fallback_to_accession=bool(fastq.get("fallback_to_accession", True)),
         ),
     )

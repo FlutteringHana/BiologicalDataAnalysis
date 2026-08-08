@@ -54,3 +54,19 @@ runs = []
 max_runs = 0
 # Advanced fallback: EFetch IDs. Usually leave empty for BioProject workflows.
 ids = []
+
+[fastq]
+# When enabled, `all` runs fasterq-dump after download.
+enabled = true
+# Empty means: search .tools/**/fasterq-dump.exe, then PATH.
+fasterq_dump_path = ""
+prefetch_path = ""
+prefetch_first = true
+prefetch_subdir = "prefetch"
+output_subdir = "fastq"
+temp_subdir = "fastq_tmp"
+threads = 4
+split_files = true
+overwrite = false
+# Keep false on Windows unless you explicitly want direct remote fasterq-dump fallback.
+fallback_to_accession = false

@@ -1,17 +1,25 @@
 # Bioinfo Toolkit
 
-一个用于管理生物信息数据下载任务的小工具集。当前核心工具是 `ncbi_downloader`，支持从 NCBI BioProject accession，例如 `PRJNA1418924`，解析关联的 SRA/SRR 信息，并按配置生成下载计划或下载 `.sra` 文件。
+用于管理生物信息数据下载与转换任务的小工具集。当前核心工具是 `ncbi_downloader`，支持从 NCBI BioProject accession 解析 SRA/SRR 信息、下载 SRA 数据，并调用 SRA Toolkit 转换 FASTQ。
 
 ## 环境
 
-推荐在项目外或 Conda 默认环境目录中创建环境：
+推荐使用 Conda 环境：
 
 ```bat
 conda env create -f environment.yml
 conda activate bioinfo
 ```
 
-如果之前在项目目录里创建过 `bioinfo_toolkit/.conda/`，并且已经有可用的 `bioinfo` 环境，可以删除这个目录。它只是本地环境文件，已经被 `.gitignore` 忽略，不应该提交。
+Windows 下 `sra-tools` 通常不能直接通过 Conda 的 `win-64` 渠道安装。可以使用 NCBI 官方 Windows 版 SRA Toolkit，并在 `config.toml` 的 `[fastq]` 中配置：
+
+```toml
+[fastq]
+fasterq_dump_path = ".tools/sratoolkit.3.4.1-win64/bin/fasterq-dump.exe"
+prefetch_path = ".tools/sratoolkit.3.4.1-win64/bin/prefetch.exe"
+```
+
+`bioinfo_toolkit/.conda/` 和 `bioinfo_toolkit/.tools/` 都是本地目录，已被 `.gitignore` 忽略。
 
 ## 配置
 
@@ -21,78 +29,69 @@ conda activate bioinfo
 copy config.example.toml config.toml
 ```
 
-关键配置：
+常用配置：
 
 ```toml
 [bioproject]
-accessions = ["PRJNA1000000"]
+accessions = ["PRJNA1418924"]
 
 [download]
 mode = "sra"
 runs = []
 max_runs = 0
+
+[fastq]
+enabled = true
+prefetch_first = true
+threads = 4
+split_files = true
+fallback_to_accession = false
 ```
 
 说明：
 
-- `bioproject.accessions`：BioProject 编号列表，例如 `PRJNA1418924`。
-- `download.mode = "sra"`：根据 runinfo 里的 `download_path` 下载 `.sra` 文件。
-- `download.mode = "runinfo"`：只通过 EFetch 保存 runinfo CSV，不下载 `.sra`。
-- `download.runs`：只下载指定 SRR，例如 `["SRR123", "SRR456"]`；留空表示使用全部解析到的 runs。
-- `download.max_runs`：限制下载数量，`0` 表示不限制；测试时可以设成 `1`。
+- `bioproject.accessions`：BioProject 编号列表。
+- `download.mode = "sra"`：根据 runinfo 里的下载地址保存 `.sra` 文件。
+- `download.runs`：只处理指定 SRR；留空表示使用全部解析到的 runs。
+- `download.max_runs`：测试时可设为 `1`；`0` 表示不限制。
+- `fastq.prefetch_first = true`：先用 `prefetch` 获取完整 accession，再用 `fasterq-dump` 转 FASTQ。
+- `fastq.fallback_to_accession = false`：避免 Windows 上直接远程 `fasterq-dump SRR...` 长时间卡住。
 
-`config.toml` 是本地配置，已被忽略；仓库只提交 `config.example.toml`。
+注意：runinfo 里的 `download_path` 有时会指向 lightweight/lite 对象。这类小 `.sra` 文件可能不能直接转 FASTQ，表现为 `failed to resolve column 'READ'`。遇到这种情况应使用 `prefetch` 获取完整 accession 目录。
 
 ## 工作流
 
-1. 获取 BioProject/SRA/SRR metadata：
+获取 BioProject/SRA/SRR metadata：
 
 ```bat
 run_metadata.bat
 ```
 
-输出：
-
-```text
-metadata/<project_name>/bioproject_esearch.json
-metadata/<project_name>/bioproject_ids.txt
-metadata/<project_name>/bioproject_to_sra_elink.json
-metadata/<project_name>/sra_ids.txt
-metadata/<project_name>/sra_esummary.json
-metadata/<project_name>/runinfo.csv
-metadata/<project_name>/runs.txt
-metadata/<project_name>/runs.json
-```
-
-2. 生成下载计划：
+生成下载计划：
 
 ```bat
 run_plan.bat
 ```
 
-输出：
-
-```text
-metadata/<project_name>/download_plan.json
-```
-
-3. 下载数据：
+下载 `.sra`：
 
 ```bat
 run_download.bat
 ```
 
-输出：
+转换 FASTQ：
 
-```text
-data/<project_name>/*.sra
+```bat
+run_fastq.bat
 ```
 
-也可以一次跑完整流程：
+一次运行完整流程：
 
 ```bat
 run_all.bat
 ```
+
+当 `[fastq].enabled = true` 时，`all` 会在下载后自动执行 FASTQ 转换。
 
 ## 命令行
 
@@ -102,15 +101,20 @@ python -m ncbi_downloader show-rate --config config.toml
 python -m ncbi_downloader metadata --config config.toml
 python -m ncbi_downloader plan --config config.toml
 python -m ncbi_downloader download --config config.toml
+python -m ncbi_downloader fastq --config config.toml
 python -m ncbi_downloader all --config config.toml
 ```
 
-## 断点续传
-
-下载时会先写入 `.part` 临时文件，完成后再替换成正式文件。已完成的 run 会记录在：
+## 输出
 
 ```text
+metadata/<project_name>/runs.txt
+metadata/<project_name>/download_plan.json
+data/<project_name>/*.sra
+data/<project_name>/prefetch/<SRR>/
+data/<project_name>/fastq/*.fastq
 .state/<project_name>/download_state.json
+.state/<project_name>/fastq_state.json
 ```
 
-再次运行时会跳过已完成文件。`.sra` 转 FASTQ 建议后续使用 SRA Toolkit，例如 `fasterq-dump`。
+`prefetch` 下载可以重复运行，失败后再次运行会尝试续传。

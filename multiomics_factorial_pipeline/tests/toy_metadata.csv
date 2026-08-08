@@ -1,0 +1,25 @@
+assay_sample_id,assay,group,sex,organ,replicate_id,source_unit_id,pool_id,aliquot_id,batch,status,note
+MT_F_QN_1,metabolome,FM-QN,F,QN,1,unknown,,mt_f_qn_1,batch1,include,
+MT_F_QN_2,metabolome,FM-QN,F,QN,2,unknown,,mt_f_qn_2,batch1,include,
+MT_F_SZ_1,metabolome,FM-SZ,F,SZ,1,unknown,,mt_f_sz_1,batch1,include,
+MT_F_SZ_2,metabolome,FM-SZ,F,SZ,2,unknown,,mt_f_sz_2,batch1,include,
+MT_M_QN_1,metabolome,MM-QN,M,QN,1,unknown,,mt_m_qn_1,batch1,include,
+MT_M_QN_2,metabolome,MM-QN,M,QN,2,unknown,,mt_m_qn_2,batch1,include,
+MT_M_SZ_1,metabolome,MM-SZ,M,SZ,1,unknown,,mt_m_sz_1,batch1,include,
+MT_M_SZ_2,metabolome,MM-SZ,M,SZ,2,unknown,,mt_m_sz_2,batch1,include,
+RNA_F_QN_1,rnaseq,FM-QN,F,QN,1,unknown,,rna_f_qn_1,batch1,include,
+RNA_F_QN_2,rnaseq,FM-QN,F,QN,2,unknown,,rna_f_qn_2,batch1,include,
+RNA_F_SZ_1,rnaseq,FM-SZ,F,SZ,1,unknown,,rna_f_sz_1,batch1,include,
+RNA_F_SZ_2,rnaseq,FM-SZ,F,SZ,2,unknown,,rna_f_sz_2,batch1,include,
+RNA_M_QN_1,rnaseq,MM-QN,M,QN,1,unknown,,rna_m_qn_1,batch1,include,
+RNA_M_QN_2,rnaseq,MM-QN,M,QN,2,unknown,,rna_m_qn_2,batch1,include,
+RNA_M_SZ_1,rnaseq,MM-SZ,M,SZ,1,unknown,,rna_m_sz_1,batch1,include,
+RNA_M_SZ_2,rnaseq,MM-SZ,M,SZ,2,unknown,,rna_m_sz_2,batch1,include,
+S16_F_QN_1,16s,FM-QN,F,QN,1,unknown,pool_f_qn_1,,batch1,include,pooled toy sample
+S16_F_QN_2,16s,FM-QN,F,QN,2,unknown,pool_f_qn_2,,batch1,include,pooled toy sample
+S16_F_SZ_1,16s,FM-SZ,F,SZ,1,unknown,pool_f_sz_1,,batch1,include,pooled toy sample
+S16_F_SZ_2,16s,FM-SZ,F,SZ,2,unknown,pool_f_sz_2,,batch1,include,pooled toy sample
+S16_M_QN_1,16s,MM-QN,M,QN,1,unknown,pool_m_qn_1,,batch1,include,pooled toy sample
+S16_M_QN_2,16s,MM-QN,M,QN,2,unknown,pool_m_qn_2,,batch1,include,pooled toy sample
+S16_M_SZ_1,16s,MM-SZ,M,SZ,1,unknown,pool_m_sz_1,,batch1,include,pooled toy sample
+S16_M_SZ_2,16s,MM-SZ,M,SZ,2,unknown,pool_m_sz_2,,batch1,include,pooled toy sample

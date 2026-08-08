@@ -8,7 +8,7 @@ from .client import NCBIClient
 from .config import load_config
 from .rate_limit import RateLimiter
 from .storage import ProjectStorage, setup_logging
-from .workflow import DownloadWorkflow, MetadataWorkflow, PlanWorkflow
+from .workflow import DownloadWorkflow, FastqWorkflow, MetadataWorkflow, PlanWorkflow
 
 LOGGER = logging.getLogger(__name__)
 
@@ -39,10 +39,15 @@ class Application:
     def download(self) -> None:
         DownloadWorkflow(self.config, self.client, self.storage).run()
 
+    def fastq(self) -> None:
+        FastqWorkflow(self.config, self.storage).run()
+
     def all(self) -> None:
         self.metadata()
         self.plan()
         self.download()
+        if self.config.fastq.enabled:
+            self.fastq()
 
     def show_rate(self) -> None:
         key_status = "with API key" if self.client.has_api_key else "without API key"
@@ -53,7 +58,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="NCBI metadata and data downloader")
     parser.add_argument(
         "command",
-        choices=("metadata", "plan", "download", "all", "show-rate"),
+        choices=("metadata", "plan", "download", "fastq", "all", "show-rate"),
         help="Workflow step to run",
     )
     parser.add_argument(
@@ -74,6 +79,8 @@ def main() -> None:
         app.plan()
     elif args.command == "download":
         app.download()
+    elif args.command == "fastq":
+        app.fastq()
     elif args.command == "all":
         app.all()
     elif args.command == "show-rate":
